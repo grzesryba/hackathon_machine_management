@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 
 class Room(models.Model):
@@ -11,6 +13,7 @@ class Room(models.Model):
 class Machine(models.Model):
     active = models.BooleanField(default=True)
     machine_condition = models.IntegerField()
+    predicted_failure_date = models.DateField(null=True, blank=True)
 
     def __str__(self):
         return f"Machine {self.id}"
@@ -60,3 +63,11 @@ class MachineCurrentTask(models.Model):
 class MachineTasks(models.Model):
     machine = models.ForeignKey(Machine, on_delete=models.CASCADE, related_name="possible_tasks")
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="machines")
+
+
+@receiver(post_save, sender=MachineEvent)
+def update_machine_predictions(sender, instance, **kwargs):
+    from .ml_logic import train_and_predict_machine_status
+    target_machine_id = instance.id
+    print("Dodano nowe zdarzenie do Maszyny {target_machine_id}! Przeliczam ML...")
+    train_and_predict_machine_status(target_machine_id)
